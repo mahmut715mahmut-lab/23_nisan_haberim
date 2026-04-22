@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>23 Nisan Haber Portalı v4 - Canlı Arşiv</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        
+        @keyframes marquee-fast {
+            0% { transform: translateX(50%); }
+            100% { transform: translateX(-100%); }
+        }
+        .animate-marquee-fast {
+            display: inline-block;
+            animation: marquee-fast 25s linear infinite;
+        }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #fff; }
+        ::-webkit-scrollbar-thumb { background: #ef4444; border-radius: 20px; border: 3px solid #fff; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+        const { 
+            Search, Newspaper, Clock, X, RefreshCw, Edit3, Globe, 
+            Lock, CheckCircle2, Star, Flag, Trophy, Cpu, Archive, BookOpen, User 
+        } = lucide;
+
+        // BURAYA KENDİ GEMINI API KEY'İNİ YAPIŞTIRMALISIN
+        const apiKey = ""; 
+
+        const App = () => {
+            const [tab, setTab] = useState('real-news');
+            const [newsData, setNewsData] = useState({
+                'real-news': [], 'spor': [], 'teknoloji': [], 'arsiv': [],
+                'editor-news': [{ id: 'e1', title: "Geleceğin Türkiyesi Çocukların Omuzlarında", category: "Köşe Yazısı", summary: "23 Nisan ruhu dijital çağda daha güçlü.", content: "Atatürk'ün vizyonu bugün teknolojide ve sanatta hayat buluyor.", date: "21.04.2026", author: "Editör" }]
+            });
+            const [loading, setLoading] = useState(false);
+            const [searchTerm, setSearchTerm] = useState("");
+            const [selectedNews, setSelectedNews] = useState(null);
+            const [imgError, setImgError] = useState(false);
+
+            // OTOMATİK TARİH: Her gün güncellenir
+            const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+            const ataturkImagePath = "https://www.turkav.org.tr/wp-content/uploads/2018/11/Ataturk-300x291.png";
+
+            const fetchNews = async (categoryTab) => {
+                if (categoryTab === 'editor-news' || !apiKey) return;
+                setLoading(true);
+                try {
+                    const prompt = `Bugün tarih ${today}. Google Search kullanarak Türkiye'den ${categoryTab} kategorisinde gerçek haberleri getir. Yanıtı JSON formatında ver.`;
+                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            systemInstruction: { parts: [{ text: "Sadece JSON döndür: [{'id': '1', 'title': '...', 'summary': '...', 'content': '...', 'category': '...', 'date': '...', 'author': '...'}]" }] }
+                        })
+                    });
+                    const data = await res.json();
+                    const text = data.candidates[0].content.parts[0].text;
+                    const parsed = JSON.parse(text.replace(/```json|```/g, ""));
+                    setNewsData(prev => ({ ...prev, [categoryTab]: parsed }));
+                } catch (e) { console.error(e); }
+                setLoading(false);
+            };
+
+            useEffect(() => { fetchNews(tab); }, [tab]);
+
+            const filteredNews = (newsData[tab] || []).filter(n => n.title.toLowerCase().includes(searchTerm.toLowerCase()));
+
+            return (
+                <div className="min-h-screen bg-[#fffafa]">
+                    {/* Üst Bant */}
+                    <div className="bg-red-700 text-white py-2 border-b border-red-800 shadow-lg relative z-50 overflow-hidden">
+                        <div className="animate-marquee-fast gap-16 text-[13px] font-black uppercase tracking-[0.4em] whitespace-nowrap">
+                            <span>🇹🇷 23 NİSAN ULUSAL EGEMENLİK VE ÇOCUK BAYRAMI KUTLU OLSUN! 🇹🇷 • EGEMENLİK KAYITSIZ ŞARTSIZ MİLLETİNDİR • 🇹🇷</span>
+                        </div>
+                    </div>
+
+                    {/* Header */}
+                    <header className="bg-white/95 backdrop-blur-md border-b sticky top-0 z-40 px-6 h-24 flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 bg-red-600 rounded-xl flex items-center justify-center shadow-lg"><Star className="text-white fill-white" size={24} /></div>
+                            <h1 className="text-2xl font-black tracking-tighter">HABER<span className="text-red-600">360</span></h1>
+                        </div>
+                        <div className="max-w-md w-full mx-8 hidden md:block">
+                            <input 
+                                type="text" placeholder="Haberlerde ara..." 
+                                className="w-full px-6 py-3 bg-slate-100 rounded-2xl outline-none focus:ring-2 focus:ring-red-600 font-bold"
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
+                        </div>
+                        <div className="text-xs font-black text-slate-400 uppercase tracking-widest">{today}</div>
+                    </header>
+
+                    {/* Hero Bölümü */}
+                    <section className="max-w-7xl mx-auto px-6 py-16 flex flex-col lg:flex-row items-center gap-12">
+                        <div className="flex-1 space-y-6">
+                            <div className="inline-block px-4 py-1 bg-red-50 text-red-600 text-[10px] font-black uppercase tracking-widest rounded-full border border-red-100">Özel Yayın</div>
+                            <h2 className="text-6xl font-black tracking-tighter leading-none text-slate-900">"Egemenlik <br/><span className="text-red-600 text-7xl">Milletindir."</span></h2>
+                            <p className="text-xl text-slate-500 font-medium italic border-l-4 border-red-600 pl-6">23 Nisan, Türk milletinin bağımsızlık ve egemenlik meşalesini yaktığı, çocuklara armağan edilmiş tek bayramdır.</p>
+                        </div>
+                        <div className="relative shrink-0">
+                            <div className="w-72 h-72 md:w-96 md:h-96 rounded-full border-[10px] border-red-600 shadow-2xl overflow-hidden bg-slate-100 flex items-center justify-center">
+                                {!imgError ? (
+                                    <img src={ataturkImagePath} alt="Atatürk" className="w-full h-full object-cover" onError={() => setImgError(true)} />
+                                ) : (
+                                    <User size={120} className="text-red-600 opacity-20" />
+                                )}
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Navigasyon */}
+                    <nav className="bg-white border-b sticky top-24 z-30 overflow-x-auto no-scrollbar">
+                        <div className="max-w-7xl mx-auto px-6 flex min-w-max">
+                            {['real-news', 'spor', 'teknoloji', 'arsiv', 'editor-news'].map(t => (
+                                <button 
+                                    key={t} onClick={() => setTab(t)}
+                                    className={`px-8 py-6 text-xs font-black uppercase tracking-widest border-b-4 transition-all ${tab === t ? 'border-red-600 text-red-600 bg-red-50/30' : 'border-transparent text-slate-400'}`}
+                                >
+                                    {t.replace('-', ' ')}
+                                </button>
+                            ))}
+                        </div>
+                    </nav>
+
+                    {/* Haberler Grid */}
+                    <main className="max-w-7xl mx-auto px-6 py-12">
+                        {loading ? (
+                            <div className="flex flex-col items-center py-24 gap-4">
+                                <RefreshCw className="animate-spin text-red-600" size={48} />
+                                <span className="font-black text-slate-400 uppercase tracking-widest">Veriler Güncelleniyor...</span>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                {filteredNews.map(item => (
+                                    <article key={item.id} onClick={() => setSelectedNews(item)} className="bg-white p-10 rounded-[2.5rem] border hover:shadow-2xl transition-all cursor-pointer group">
+                                        <span className="bg-slate-900 text-white px-4 py-1.5 rounded-xl text-[10px] font-black uppercase group-hover:bg-red-600 transition-colors">{item.category}</span>
+                                        <h3 className="text-2xl font-black mt-6 mb-4 leading-tight group-hover:text-red-600 transition-colors">{item.title}</h3>
+                                        <p className="text-slate-500 text-sm font-semibold line-clamp-3">{item.summary}</p>
+                                        <div className="mt-8 pt-6 border-t flex justify-between items-center text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                            <span className="flex items-center gap-2"><Clock size={14} className="text-red-600" />{item.date}</span>
+                                            <span className="bg-slate-50 px-3 py-1 rounded-lg border">{item.author}</span>
+                                        </div>
+                                    </article>
+                                ))}
+                            </div>
+                        )}
+                    </main>
+
+                    {/* Haber Detay Modal */}
+                    {selectedNews && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/90 backdrop-blur-md">
+                            <div className="bg-white w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-[3rem] p-12 relative shadow-2xl">
+                                <button onClick={() => setSelectedNews(null)} className="absolute top-8 right-8 p-3 bg-slate-100 rounded-full hover:bg-red-600 hover:text-white transition-all"><X /></button>
+                                <div className="space-y-8">
+                                    <span className="text-red-600 font-black uppercase tracking-widest">{selectedNews.category}</span>
+                                    <h2 className="text-5xl font-black tracking-tighter leading-tight text-slate-900">{selectedNews.title}</h2>
+                                    <div className="w-20 h-2 bg-red-600 rounded-full"></div>
+                                    <p className="text-2xl text-slate-400 font-bold italic leading-relaxed">{selectedNews.summary}</p>
+                                    <div className="text-xl text-slate-700 leading-relaxed space-y-6 font-medium whitespace-pre-wrap">{selectedNews.content}</div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
